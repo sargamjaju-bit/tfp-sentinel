@@ -502,7 +502,7 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
       const list = byLane[f.lane] = byLane[f.lane] || [];
       const key = (f.problem || f.text) + (f.action || '') + (f.code || '');
       let entry = list.find(x => x.key === key);
-      if (!entry) list.push(entry = { key, problem: f.problem || f.text, action: f.action || '', code: f.code, steps: [] });
+      if (!entry) list.push(entry = { key, problem: f.problem || f.text, action: f.action || '', code: f.code, codeLabel: f.codeLabel || (f.lane === 'gtm' ? 'GTM setup' : ''), steps: [] });
       if (!entry.steps.includes(s.name)) entry.steps.push(s.name);
     }
     return byLane;
@@ -566,8 +566,9 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
         const body = el('div', { class: 'fix-body' }, el('div', { class: 'fix-where' }, stepsLabel(f.steps)),
           el('p', { class: 'fix-problem' }, inline(f.problem)),
           f.action ? el('p', { class: 'fix-action' }, el('b', {}, 'Do this: '), inline(f.action)) : null);
-        if (f.code) body.append(el('details', { class: 'code' }, el('summary', {}, 'Show code for the developer'),
-          el('div', { class: 'codebox' }, el('pre', {}, f.code), el('button', { type: 'button', onclick: () => copy(f.code, 'Code copied') }, 'Copy'))));
+        const gtmSetup = f.codeLabel === 'GTM setup';
+        if (f.code) body.append(el('details', { class: 'code' }, el('summary', {}, gtmSetup ? 'Show GTM setup' : 'Show code for the developer'),
+          el('div', { class: 'codebox' }, el('pre', {}, f.code), el('button', { type: 'button', onclick: () => copy(f.code, gtmSetup ? 'GTM setup copied' : 'Code copied') }, 'Copy'))));
         ol.append(el('li', {}, body));
       }
       panel.append(ol);
