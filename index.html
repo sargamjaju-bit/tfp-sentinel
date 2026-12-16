@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>TFP Tracking Sentinel</title>
+<title>Tracking Sentinel · Omay Goodness</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Sans+Mono:wght@400;500&family=Noto+Serif:wght@600;700&display=swap">
@@ -78,6 +78,8 @@ button.ghost:hover { background: var(--sunk); }
 button.link { background: none; border: 0; padding: 0; color: var(--muted); font-weight: 500; text-decoration: underline; font-size: 13px; }
 .hint { color: var(--muted); font-size: 13px; margin: 0; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.saved { margin-top: 10px; } .saved summary { cursor: pointer; color: var(--muted); font-size: 13px; } .saved .chips { margin-top: 8px; }
+.platforms-found { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
 .chip { font: 500 12.5px/1 var(--body); padding: 7px 10px; border-radius: 999px; background: var(--sunk); color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
 .chip:hover { border-color: var(--muted); }
 .pill { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 var(--body); padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
@@ -176,7 +178,7 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
 <div class="wrap">
   <header class="top">
     <h1>Tracking Sentinel</h1>
-    <p>Thefynprint · checks which tags fire on every step, then tells you what to fix</p>
+    <p>by Omay Goodness · checks which tags fire on every step of a website, then tells you what to fix</p>
   </header>
 
   <!-- one-time setup -->
@@ -205,11 +207,11 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
   <section class="card" id="runCard">
     <div class="eyebrow">Check a page</div>
     <form id="runForm" class="url-row">
-      <input id="urlInput" type="url" required placeholder="https://uat.thefynprint.com/global-portfolio-factsheet" aria-label="Page URL">
+      <input id="urlInput" type="url" required placeholder="https://www.example.com/page" aria-label="Page URL">
       <button id="runBtn" class="primary" type="submit">Run check</button>
     </form>
-    <p class="hint" id="urlHint">Paste a TFP page. UAT links run the full journey, including a test sign-up. Live links never submit forms.</p>
-    <div class="chips" id="journeyChips"></div>
+    <p class="hint" id="urlHint">Paste any website page. It checks GA4, Meta, Google Ads, LinkedIn and X on every button. On live sites nothing is submitted.</p>
+    <details class="saved" id="savedWrap" hidden><summary>Saved client journeys</summary><div class="chips" id="journeyChips"></div></details>
     <div id="runError" class="error-box" hidden></div>
   </section>
 
@@ -282,6 +284,8 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
 
 <script>
 (() => {
+  // the client with saved journeys; any other site is audited generically
+  const CLIENT_UAT = 'https://uat.thefynprint.com', CLIENT_HOSTS = /(^|\.)thefynprint\.com$/;
   const OWNER = 'sargamjaju-bit', REPO = 'TFP-Tracking', WORKFLOW = 'sentinel.yml', BRANCH = 'main', RESULTS = 'results';
   const LANES = [
     { id: 'contract', label: 'Journey changed', color: 'var(--lane-contract)' },
@@ -400,12 +404,15 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
     chips.replaceChildren();
     // one chip per page (a page can have several journeys: new visitor, logged-in user, each plan)
     for (const path of [...new Set(journeys.filter(j => j.path).map(j => j.path))]) {
-      chips.append(el('button', { class: 'chip', type: 'button', onclick: () => { $('urlInput').value = `https://uat.thefynprint.com${path}`; hintFor(); $('urlInput').focus(); } }, `${path} (UAT)`));
+      chips.append(el('button', { class: 'chip', type: 'button', onclick: () => { $('urlInput').value = `${CLIENT_UAT}${path}`; hintFor(); $('urlInput').focus(); } }, `${path} (UAT)`));
     }
+    $('savedWrap').hidden = !chips.children.length;
   }
   function hintFor() {
     const v = $('urlInput').value.trim();
-    let u; try { u = new URL(/^https?:\/\//.test(v) ? v : `https://${v}`); } catch { $('urlInput').setCustomValidity(''); $('urlHint').textContent = 'Paste a TFP page. UAT links run the full journey, including a test sign-up. Live links never submit forms.'; return; }
+    let u; try { u = new URL(/^https?:\/\//.test(v) ? v : `https://${v}`); } catch { $('urlInput').setCustomValidity(''); $('urlHint').textContent = 'Paste any website page. It checks GA4, Meta, Google Ads, LinkedIn and X on every button. On live sites nothing is submitted.'; return; }
+    const client = CLIENT_HOSTS.test(u.hostname);
+    if (!client) { $('urlHint').textContent = 'Explores the page like a new visitor, then clicks its other buttons, and checks every click against the ad platforms this site loads. Nothing is submitted, and every tag hit is blocked, so nothing reaches GA4 or the ad platforms.'; return; }
     const uat = /^(www\.)?uat\./.test(u.hostname);
     const js = journeys.filter(x => x.path && x.path.replace(/\/$/, '') === u.pathname.replace(/\/$/, ''));
     const what = js.length ? `Runs ${js.length > 1 ? `${js.length} journeys` : 'the journey'}: ${js.map(j => `"${j.name}"`).join(', ')}`
@@ -526,6 +533,10 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
     const fullUrl = result.url || j0.start_url || '';
     let shortUrl = fullUrl; try { const u = new URL(fullUrl); shortUrl = u.origin + u.pathname; } catch {}
     $('resUrl').textContent = shortUrl; $('resUrl').title = fullUrl;
+    const found = (result.journeys || []).map(j => j.detected).find(Boolean);
+    const pf = $('resPlatforms') || $('resUrl').insertAdjacentElement('afterend', el('p', { class: 'platforms-found', id: 'resPlatforms' }));
+    pf.textContent = result.client_known === false ? (found && found.length ? `Ad platforms found on this site: ${found.map(d => DEST[d]).join(', ')}. Clicks are checked against these.` : 'No GA4 or ad platform tags found on this page.') : '';
+    pf.hidden = !pf.textContent;
     const pill = $('resPill'); pill.className = `pill ${result.status}`; pill.textContent = STATUS_LABEL[result.status] || result.status;
     $('rawLink').href = runUrl || `https://github.com/${OWNER}/${REPO}/actions`;
 
@@ -651,7 +662,7 @@ details.plain > summary { cursor: pointer; font-weight: 600; }
     if (!current) return;
     const { result, fixes } = current;
     const plain = s => s.replace(/\*\*([^*]+)\*\*/g, '$1').replace(/`([^`]+)`/g, '$1');
-    const where = (() => { try { const u = new URL(result.url || ((result.journeys || [])[0] || {}).start_url); return u.origin + u.pathname; } catch { return 'TFP'; } })();
+    const where = (() => { try { const u = new URL(result.url || ((result.journeys || [])[0] || {}).start_url); return u.origin + u.pathname; } catch { return 'site'; } })();
     const out = [`Tracking fixes for ${where}`, `Checked ${new Date(result.ran_at || Date.now()).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}`, ''];
     for (const lane of ['contract', 'dev', 'gtm']) {
       const list = fixes[lane] || [];
